@@ -1,0 +1,5 @@
+      - name: Fix themes.xml
+        run: |
+          mkdir -p app/src/main/res/values
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n  <style name="Theme.BukuBesarNurulHuda" parent="Theme.MaterialComponents.DayNight.NoActionBar">\n    <item name="colorPrimary">#064E3B</item>\n    <item name="colorPrimaryVariant">#022C22</item>\n    <item name="colorOnPrimary">#FFFFFF</item>\n    <item name="android:statusBarColor">#022C22</item>\n  </style>\n</resources>\n' > app/src/main/res/values/themes.xml
+          cat app/src/main/res/values/themes.xml
