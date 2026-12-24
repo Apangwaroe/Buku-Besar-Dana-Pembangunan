@@ -1,1 +1,9 @@
-
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BukuBesarNurulHuda" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#064E3B</item>
+        <item name="colorPrimaryVariant">#022C22</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="android:statusBarColor">#022C22</item>
+    </style>
+</resources>
