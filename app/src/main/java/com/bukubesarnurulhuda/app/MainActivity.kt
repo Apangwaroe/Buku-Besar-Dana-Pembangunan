@@ -1,14 +1,16 @@
-package com.nurulhuda.bukubesar // Sesuaikan dengan package name proyek Anda
+package com.nurulhuda.bukubesar // Sesuaikan dengan namespace di app/build.gradle.kts
 
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -16,6 +18,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.ProgressBar
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,12 +47,36 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Jika menggunakan layout XML (activity_main.xml)
-        // Pastikan ID di XML adalah webView dan progressBar
-        setContentView(R.layout.activity_main)
+        // Membuat tampilan langsung dari kode (tanpa butuh activity_main.xml / R)
+        val rootLayout = FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(Color.WHITE)
+        }
 
-        webView = findViewById(R.id.webView)
-        progressBar = findViewById(R.id.progressBar)
+        webView = WebView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                8
+            ).apply {
+                gravity = Gravity.TOP
+            }
+            max = 100
+            visibility = View.VISIBLE
+        }
+
+        rootLayout.addView(webView)
+        rootLayout.addView(progressBar)
+        setContentView(rootLayout)
 
         val webSettings: WebSettings = webView.settings
         webSettings.javaScriptEnabled = true
@@ -63,26 +90,15 @@ class MainActivity : AppCompatActivity() {
         webSettings.displayZoomControls = false
         webSettings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 
-        // Menghubungkan tombol "Cetak PDF" di Index.html dengan Android PrintManager
+        // Menghubungkan tombol "Cetak PDF" di Index.html dengan Android PrintManager (Multi-Halaman)
         webView.addJavascriptInterface(WebAppInterface(this, webView), "AndroidPrint")
 
         webView.webViewClient = object : WebViewClient() {
-            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                super.onPageStarted(view, url, favicon)
-                progressBar.visibility = View.VISIBLE
-            }
-
-            override fun onPageFinished(view: WebView?, url: String?) {
-                super.onPageFinished(view, url)
-                progressBar.visibility = View.GONE
-            }
-
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
                 request: WebResourceRequest?
             ): Boolean {
                 val url = request?.url?.toString() ?: return false
-                // Buka link WhatsApp, telepon, email, atau Google Drive di aplikasi luar
                 if (url.startsWith("whatsapp://") ||
                     url.startsWith("https://api.whatsapp.com") ||
                     url.startsWith("https://wa.me") ||
@@ -101,12 +117,9 @@ class MainActivity : AppCompatActivity() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 super.onProgressChanged(view, newProgress)
                 progressBar.progress = newProgress
-                if (newProgress == 100) {
-                    progressBar.visibility = View.GONE
-                }
+                progressBar.visibility = if (newProgress < 100) View.VISIBLE else View.GONE
             }
 
-            // Mendukung upload foto nota / TTD / stempel dari galeri & kamera HP
             override fun onShowFileChooser(
                 webView: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>?,
@@ -129,7 +142,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Menangani tombol Back di HP
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (webView.canGoBack()) {
@@ -144,9 +156,6 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl(webAppUrl)
     }
 
-    /**
-     * Interface JavaScript untuk Cetak PDF Multi-Halaman
-     */
     class WebAppInterface(private val context: Context, private val webView: WebView) {
         @JavascriptInterface
         fun printPage() {
