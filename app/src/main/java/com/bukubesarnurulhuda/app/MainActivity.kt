@@ -95,7 +95,7 @@ class MainActivity : AppCompatActivity() {
         // Hubungkan tombol Cetak PDF di Index.html dengan Android PrintManager (Multi-Halaman)
         wv.addJavascriptInterface(WebAppInterface(this, wv), "AndroidPrint")
 
-        wv.webViewClient = object : WebViewClient() {
+                wv.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
                 request: WebResourceRequest?
@@ -116,6 +116,41 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 return false
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                val hideBannerJs = """
+                    (function() {
+                        function hideWarning() {
+                            var selectors = [
+                                '#warning-bar',
+                                '.warning-bar',
+                                '.script-application-auth-banner',
+                                'div[role="alert"]',
+                                '#sandboxFrame + div'
+                            ];
+                            selectors.forEach(function(sel) {
+                                var el = document.querySelector(sel);
+                                if (el) el.style.display = 'none';
+                            });
+                            var allDivs = document.querySelectorAll('div, table');
+                            for (var i = 0; i < allDivs.length; i++) {
+                                var txt = allDivs[i].innerText || '';
+                                if (txt.includes('This application was created by a Google Apps Script user') ||
+                                    txt.includes('Aplikasi ini dibuat oleh pengguna Google Apps Script')) {
+                                    allDivs[i].style.display = 'none';
+                                    allDivs[i].style.height = '0px';
+                                }
+                            }
+                            document.body.style.marginTop = '0px';
+                            document.body.style.paddingTop = '0px';
+                        }
+                        hideWarning();
+                        setInterval(hideWarning, 500);
+                    })();
+                """.trimIndent()
+                view?.evaluateJavascript(hideBannerJs, null)
             }
         }
 
