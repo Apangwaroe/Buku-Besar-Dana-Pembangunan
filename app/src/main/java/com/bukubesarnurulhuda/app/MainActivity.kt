@@ -35,7 +35,7 @@ class MainActivity : AppCompatActivity() {
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
 
     // GANTI DENGAN URL /exec GOOGLE APPS SCRIPT ANDA
-    private val webAppUrl = "https://script.google.com/macros/s/GANTI_DENGAN_ID_ANDA/exec"
+    private val webAppUrl = "https://script.google.com/macros/s/AKfycby7BxWA2zxiddvMMvJMAONPheyTVBl8DMqmCEdEKog6NAiycB-YeXK7L5-lGetjwUkUhQ/exec"
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
