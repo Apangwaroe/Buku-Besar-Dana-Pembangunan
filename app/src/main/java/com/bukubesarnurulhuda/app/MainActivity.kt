@@ -1,251 +1,167 @@
-package com.bukubesarnurulhuda.app
+package com.nurulhuda.bukubesar // Sesuaikan dengan package name proyek Anda
 
 import android.annotation.SuppressLint
-import android.app.Activity
-import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
-import android.os.Environment
 import android.print.PrintAttributes
 import android.print.PrintManager
-import android.util.Base64
-import android.webkit.CookieManager
+import android.view.View
 import android.webkit.JavascriptInterface
-import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
+import android.widget.ProgressBar
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import java.io.File
-import java.io.FileOutputStream
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
-    private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private lateinit var progressBar: ProgressBar
+    private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
 
-    // GANTI dengan URL /exec Web App Google Apps Script Buku Besar Anda
-    private val APP_URL = "https://script.google.com/macros/s/AKfycby7BxWA2zxiddvMMvJMAONPheyTVBl8DMqmCEdEKog6NAiycB-YeXK7L5-lGetjwUkUhQ/exec"
+    // GANTI DENGAN URL DEPLOYMENT /exec GOOGLE APPS SCRIPT ANDA
+    private val webAppUrl = "https://script.google.com/macros/s/AKfycby7BxWA2zxiddvMMvJMAONPheyTVBl8DMqmCEdEKog6NAiycB-YeXK7L5-lGetjwUkUhQ/exec"
 
-    // Menangani upload foto Nota, TTD Elektronik, dan Stempel dari HP
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (filePathCallback == null) return@registerForActivityResult
-        val results: Array<Uri>? = if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.data?.let { arrayOf(it) }
-                ?: result.data?.clipData?.let { clipData ->
-                    Array(clipData.itemCount) { i -> clipData.getItemAt(i).uri }
-                }
-        } else {
-            null
+        if (fileUploadCallback != null) {
+            val results = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+            fileUploadCallback?.onReceiveValue(results)
+            fileUploadCallback = null
         }
-        filePathCallback?.onReceiveValue(results)
-        filePathCallback = null
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        webView = WebView(this)
-        setContentView(webView)
+        // Jika menggunakan layout XML (activity_main.xml)
+        // Pastikan ID di XML adalah webView dan progressBar
+        setContentView(R.layout.activity_main)
 
-        val settings = webView.settings
-        settings.javaScriptEnabled = true
-        settings.domStorageEnabled = true
-        settings.databaseEnabled = true
-        settings.cacheMode = WebSettings.LOAD_DEFAULT
-        settings.useWideViewPort = true
-        settings.loadWithOverviewMode = true
-        settings.setSupportZoom(false)
-        settings.allowFileAccess = true
-        settings.allowContentAccess = true
-        settings.setSupportMultipleWindows(false)
-        settings.javaScriptCanOpenWindowsAutomatically = true
+        webView = findViewById(R.id.webView)
+        progressBar = findViewById(R.id.progressBar)
 
-        // Bridge untuk Cetak PDF & Simpan PDF
-        webView.addJavascriptInterface(WebAppInterface(this), "AndroidPrint")
+        val webSettings: WebSettings = webView.settings
+        webSettings.javaScriptEnabled = true
+        webSettings.domStorageEnabled = true
+        webSettings.databaseEnabled = true
+        webSettings.allowFileAccess = true
+        webSettings.allowContentAccess = true
+        webSettings.useWideViewPort = true
+        webSettings.loadWithOverviewMode = true
+        webSettings.builtInZoomControls = true
+        webSettings.displayZoomControls = false
+        webSettings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 
-        // Menangani download file (PDF / Blob / Base64)
-        webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            if (url.startsWith("blob:")) {
-                val js = """
-                    fetch('$url').then(r => r.blob()).then(b => {
-                        var reader = new FileReader();
-                        reader.readAsDataURL(b);
-                        reader.onloadend = function() {
-                            window.AndroidPrint.saveBase64Pdf(reader.result, 'Buku_Besar_Nurul_Huda.pdf');
-                        }
-                    });
-                """.trimIndent()
-                webView.evaluateJavascript(js, null)
-            } else if (url.startsWith("data:")) {
-                WebAppInterface(this).saveBase64Pdf(url, "Buku_Besar_Nurul_Huda.pdf")
-            } else {
-                try {
-                    val request = DownloadManager.Request(Uri.parse(url))
-                    request.setMimeType(mimeType)
-                    val cookies = CookieManager.getInstance().getCookie(url)
-                    request.addRequestHeader("cookie", cookies)
-                    request.addRequestHeader("User-Agent", userAgent)
-                    request.setDescription("Mengunduh file...")
-                    val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
-                    request.setTitle(fileName)
-                    request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                    val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                    dm.enqueue(request)
-                    Toast.makeText(this, "Mengunduh $fileName...", Toast.LENGTH_SHORT).show()
-                } catch (e: Exception) {
-                    Toast.makeText(this, "Gagal mengunduh: ${e.message}", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onShowFileChooser(
-                webView: WebView?,
-                callback: ValueCallback<Array<Uri>>?,
-                fileChooserParams: FileChooserParams?
-            ): Boolean {
-                filePathCallback?.onReceiveValue(null)
-                filePathCallback = callback
-                return try {
-                    val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
-                        type = "*/*"
-                    }
-                    fileChooserLauncher.launch(intent)
-                    true
-                } catch (e: Exception) {
-                    filePathCallback = null
-                    Toast.makeText(this@MainActivity, "Gagal membuka pemilih file", Toast.LENGTH_SHORT).show()
-                    false
-                }
-            }
-        }
+        // Menghubungkan tombol "Cetak PDF" di Index.html dengan Android PrintManager
+        webView.addJavascriptInterface(WebAppInterface(this, webView), "AndroidPrint")
 
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                progressBar.visibility = View.VISIBLE
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                progressBar.visibility = View.GONE
+            }
+
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
                 request: WebResourceRequest?
             ): Boolean {
                 val url = request?.url?.toString() ?: return false
-                // Buka link WhatsApp di aplikasi WhatsApp HP
-                if (url.startsWith("https://api.whatsapp.com") || url.startsWith("whatsapp://")) {
-                    return try {
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                        true
-                    } catch (e: Exception) {
-                        false
-                    }
+                // Buka link WhatsApp, telepon, email, atau Google Drive di aplikasi luar
+                if (url.startsWith("whatsapp://") ||
+                    url.startsWith("https://api.whatsapp.com") ||
+                    url.startsWith("https://wa.me") ||
+                    url.startsWith("tel:") ||
+                    url.startsWith("mailto:")
+                ) {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    startActivity(intent)
+                    return true
                 }
                 return false
             }
+        }
 
-            override fun onPageFinished(view: WebView?, url: String?) {
-                super.onPageFinished(view, url)
-                val injectJs = """
-                    (function() {
-                        // 1. Alihkan window.print() ke PrintManager Android
-                        window.print = function() {
-                            if (window.AndroidPrint) {
-                                window.AndroidPrint.printPage();
-                            }
-                        };
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                super.onProgressChanged(view, newProgress)
+                progressBar.progress = newProgress
+                if (newProgress == 100) {
+                    progressBar.visibility = View.GONE
+                }
+            }
 
-                        // 2. Sembunyikan banner peringatan Google Apps Script
-                        function hideWarning() {
-                            var selectors = [
-                                '#warning-bar',
-                                '.warning-bar',
-                                '.script-application-auth-banner',
-                                'div[role="alert"]',
-                                '#sandboxFrame + div'
-                            ];
-                            selectors.forEach(function(sel) {
-                                var el = document.querySelector(sel);
-                                if (el) el.style.display = 'none';
-                            });
-                            var allDivs = document.querySelectorAll('div, table');
-                            for (var i = 0; i < allDivs.length; i++) {
-                                var txt = allDivs[i].innerText || '';
-                                if (txt.includes('This application was created by a Google Apps Script user') ||
-                                    txt.includes('Aplikasi ini dibuat oleh pengguna Google Apps Script')) {
-                                    allDivs[i].style.display = 'none';
-                                    allDivs[i].style.height = '0px';
-                                }
-                            }
-                            document.body.style.marginTop = '0px';
-                            document.body.style.paddingTop = '0px';
-                        }
-                        hideWarning();
-                        setInterval(hideWarning, 500);
-                    })();
-                """.trimIndent()
-                view?.evaluateJavascript(injectJs, null)
+            // Mendukung upload foto nota / TTD / stempel dari galeri & kamera HP
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                fileUploadCallback?.onReceiveValue(null)
+                fileUploadCallback = filePathCallback
+
+                val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+                return try {
+                    fileChooserLauncher.launch(intent)
+                    true
+                } catch (e: Exception) {
+                    fileUploadCallback = null
+                    false
+                }
             }
         }
 
-        webView.loadUrl(APP_URL)
-
-        // Konfirmasi otomatis saat tombol Kembali (Back) di HP ditekan
+        // Menangani tombol Back di HP
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (webView.canGoBack()) {
                     webView.goBack()
                 } else {
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Keluar Aplikasi")
-                        .setMessage("Yakin ingin keluar dari aplikasi Buku Besar Masjid Jami' Nurul Huda?")
-                        .setPositiveButton("Ya, Keluar") { _, _ ->
-                            finishAffinity()
-                        }
-                        .setNegativeButton("Batal", null)
-                        .show()
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
                 }
             }
         })
+
+        webView.loadUrl(webAppUrl)
     }
 
-    inner class WebAppInterface(private val context: Context) {
+    /**
+     * Interface JavaScript untuk Cetak PDF Multi-Halaman
+     */
+    class WebAppInterface(private val context: Context, private val webView: WebView) {
         @JavascriptInterface
         fun printPage() {
-            runOnUiThread {
+            webView.post {
                 val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
-                val jobName = "Buku_Besar_Nurul_Huda"
+                val jobName = "Laporan_Buku_Besar_Nurul_Huda"
                 val printAdapter = webView.createPrintDocumentAdapter(jobName)
-                printManager.print(
-                    jobName,
-                    printAdapter,
-                    PrintAttributes.Builder().build()
-                )
-            }
-        }
 
-        @JavascriptInterface
-        fun saveBase64Pdf(base64Data: String, fileName: String) {
-            runOnUiThread {
-                try {
-                    val cleanBase64 = base64Data.substringAfter(",")
-                    val pdfBytes = Base64.decode(cleanBase64, Base64.DEFAULT)
-                    val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                    if (!downloadsDir.exists()) downloadsDir.mkdirs()
-                    val file = File(downloadsDir, fileName)
-                    FileOutputStream(file).use { it.write(pdfBytes) }
-                    Toast.makeText(context, "PDF tersimpan di folder Download: $fileName", Toast.LENGTH_LONG).show()
-                } catch (e: Exception) {
-                    Toast.makeText(context, "Gagal menyimpan PDF: ${e.message}", Toast.LENGTH_LONG).show()
-                }
+                val printAttributes = PrintAttributes.Builder()
+                    .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                    .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
+                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                    .build()
+
+                printManager.print(jobName, printAdapter, printAttributes)
             }
         }
     }
