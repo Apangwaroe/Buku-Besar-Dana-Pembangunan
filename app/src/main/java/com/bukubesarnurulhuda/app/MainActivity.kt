@@ -27,6 +27,11 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import java.io.File
 import java.io.FileOutputStream
+import android.graphics.Color
+import android.graphics.Typeface
+import android.view.ViewGroup
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 
 class MainActivity : AppCompatActivity() {
 
@@ -199,22 +204,68 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl(APP_URL)
 
         // Konfirmasi otomatis saat tombol Kembali (Back) di HP ditekan
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Keluar Aplikasi")
-                        .setMessage("Yakin ingin keluar dari aplikasi Buku Besar Masjid Jami' Nurul Huda?")
-                        .setPositiveButton("Ya, Keluar") { _, _ ->
-                            finishAffinity()
-                        }
-                        .setNegativeButton("Batal", null)
-                        .show()
-                }
+            private fun showExitConfirmationDialog() {
+        val titleView = TextView(this).apply {
+            text = "Keluar Aplikasi"
+            textSize = 20f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#064E3B")) // Hijau zamrud tua
+            setPadding(48, 36, 48, 36)
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setCustomTitle(titleView)
+            .setMessage("Apakah Anda yakin ingin keluar dari aplikasi Buku Besar Masjid Jami' Nurul Huda?")
+            .setPositiveButton("YA, KELUAR") { _, _ ->
+                finishAffinity()
             }
-        })
+            .setNegativeButton("BATAL") { d, _ ->
+                d.dismiss()
+            }
+            .create()
+
+        dialog.setOnShowListener {
+            // Latar belakang dialog putih bersih agar teks sangat kontras
+            dialog.window?.setBackgroundDrawableResource(android.R.color.white)
+
+            // Teks pesan hitam pekat
+            val messageView = dialog.findViewById<TextView>(android.R.id.message)
+            messageView?.apply {
+                setTextColor(Color.parseColor("#0F172A"))
+                textSize = 16f
+                setPadding(48, 40, 48, 28)
+            }
+
+            // Tombol "YA, KELUAR" — Merah terang tegas, teks putih tebal
+            val positiveBtn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            positiveBtn.apply {
+                setBackgroundColor(Color.parseColor("#DC2626"))
+                setTextColor(Color.WHITE)
+                setTypeface(null, Typeface.BOLD)
+                textSize = 14f
+                setPadding(44, 24, 44, 24)
+                isAllCaps = false
+            }
+
+            // Tombol "BATAL" — Hijau zamrud tegas, teks putih tebal
+            val negativeBtn = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+            negativeBtn.apply {
+                setBackgroundColor(Color.parseColor("#065F46"))
+                setTextColor(Color.WHITE)
+                setTypeface(null, Typeface.BOLD)
+                textSize = 14f
+                setPadding(44, 24, 44, 24)
+                isAllCaps = false
+            }
+
+            // Jarak antar tombol supaya tidak menempel
+            val params = negativeBtn.layoutParams as? ViewGroup.MarginLayoutParams
+            params?.setMargins(0, 0, 28, 0)
+            negativeBtn.layoutParams = params
+        }
+
+        dialog.show()
     }
 
     inner class WebAppInterface(private val context: Context) {
