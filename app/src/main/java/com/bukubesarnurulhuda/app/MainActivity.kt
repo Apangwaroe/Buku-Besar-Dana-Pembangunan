@@ -34,7 +34,7 @@ class MainActivity : AppCompatActivity() {
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
 
     // GANTI dengan URL /exec Web App Google Apps Script Buku Besar Anda
-    private val APP_URL = "https://script.google.com/macros/s/TEMPEL_ID_DEPLOYMENT_ANDA/exec"
+    private val APP_URL = "https://script.google.com/macros/s/AKfycby7BxWA2zxiddvMMvJMAONPheyTVBl8DMqmCEdEKog6NAiycB-YeXK7L5-lGetjwUkUhQ/exec"
 
     // Menangani upload foto Nota, TTD Elektronik, dan Stempel dari HP
     private val fileChooserLauncher = registerForActivityResult(
