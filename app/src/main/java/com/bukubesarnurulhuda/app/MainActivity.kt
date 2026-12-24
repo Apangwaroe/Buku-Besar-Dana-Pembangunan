@@ -1,4 +1,4 @@
-package com.nurulhuda.bukubesar // Sesuaikan dengan namespace di app/build.gradle.kts
+package com.nurulhuda.bukubesar // PASTIKAN SAMA dengan namespace di app/build.gradle.kts
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -20,17 +20,19 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var webView: WebView
-    private lateinit var progressBar: ProgressBar
+    private var webView: WebView? = null
+    private var progressBar: ProgressBar? = null
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
 
-    // GANTI DENGAN URL DEPLOYMENT /exec GOOGLE APPS SCRIPT ANDA
+    // GANTI DENGAN URL /exec GOOGLE APPS SCRIPT ANDA
     private val webAppUrl = "https://script.google.com/macros/s/AKfycby7BxWA2zxiddvMMvJMAONPheyTVBl8DMqmCEdEKog6NAiycB-YeXK7L5-lGetjwUkUhQ/exec"
 
     private val fileChooserLauncher = registerForActivityResult(
@@ -47,130 +49,161 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Membuat tampilan langsung dari kode (tanpa butuh activity_main.xml / R)
-        val rootLayout = FrameLayout(this).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setBackgroundColor(Color.WHITE)
-        }
-
-        webView = WebView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        }
-
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                8
-            ).apply {
-                gravity = Gravity.TOP
-            }
-            max = 100
-            visibility = View.VISIBLE
-        }
-
-        rootLayout.addView(webView)
-        rootLayout.addView(progressBar)
-        setContentView(rootLayout)
-
-        val webSettings: WebSettings = webView.settings
-        webSettings.javaScriptEnabled = true
-        webSettings.domStorageEnabled = true
-        webSettings.databaseEnabled = true
-        webSettings.allowFileAccess = true
-        webSettings.allowContentAccess = true
-        webSettings.useWideViewPort = true
-        webSettings.loadWithOverviewMode = true
-        webSettings.builtInZoomControls = true
-        webSettings.displayZoomControls = false
-        webSettings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-
-        // Menghubungkan tombol "Cetak PDF" di Index.html dengan Android PrintManager (Multi-Halaman)
-        webView.addJavascriptInterface(WebAppInterface(this, webView), "AndroidPrint")
-
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(
-                view: WebView?,
-                request: WebResourceRequest?
-            ): Boolean {
-                val url = request?.url?.toString() ?: return false
-                if (url.startsWith("whatsapp://") ||
-                    url.startsWith("https://api.whatsapp.com") ||
-                    url.startsWith("https://wa.me") ||
-                    url.startsWith("tel:") ||
-                    url.startsWith("mailto:")
-                ) {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                    startActivity(intent)
-                    return true
+        // Tangkap semua error fatal agar tidak langsung mental tanpa pesan
+        Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
+            runOnUiThread {
+                val tv = TextView(this).apply {
+                    text = "Error:\n${throwable.message}\n\n${throwable.stackTraceToString().take(800)}"
+                    setTextColor(Color.RED)
+                    setBackgroundColor(Color.WHITE)
+                    setPadding(32, 64, 32, 32)
+                    textSize = 12f
                 }
-                return false
+                setContentView(tv)
             }
         }
 
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                super.onProgressChanged(view, newProgress)
-                progressBar.progress = newProgress
-                progressBar.visibility = if (newProgress < 100) View.VISIBLE else View.GONE
+        try {
+            val rootLayout = FrameLayout(this).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                setBackgroundColor(Color.WHITE)
             }
 
-            override fun onShowFileChooser(
-                webView: WebView?,
-                filePathCallback: ValueCallback<Array<Uri>>?,
-                fileChooserParams: FileChooserParams?
-            ): Boolean {
-                fileUploadCallback?.onReceiveValue(null)
-                fileUploadCallback = filePathCallback
+            val wv = WebView(this).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            }
+            webView = wv
 
-                val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "*/*"
-                }
-                return try {
-                    fileChooserLauncher.launch(intent)
-                    true
-                } catch (e: Exception) {
-                    fileUploadCallback = null
-                    false
+            val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    8
+                ).apply { gravity = Gravity.TOP }
+                max = 100
+                visibility = View.VISIBLE
+            }
+            progressBar = pb
+
+            rootLayout.addView(wv)
+            rootLayout.addView(pb)
+            setContentView(rootLayout)
+
+            val webSettings: WebSettings = wv.settings
+            webSettings.javaScriptEnabled = true
+            webSettings.domStorageEnabled = true
+            webSettings.databaseEnabled = true
+            webSettings.allowFileAccess = true
+            webSettings.allowContentAccess = true
+            webSettings.useWideViewPort = true
+            webSettings.loadWithOverviewMode = true
+            webSettings.builtInZoomControls = true
+            webSettings.displayZoomControls = false
+            webSettings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+
+            wv.addJavascriptInterface(WebAppInterface(this, wv), "AndroidPrint")
+
+            wv.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean {
+                    val url = request?.url?.toString() ?: return false
+                    if (url.startsWith("whatsapp://") ||
+                        url.startsWith("https://api.whatsapp.com") ||
+                        url.startsWith("https://wa.me") ||
+                        url.startsWith("tel:") ||
+                        url.startsWith("mailto:")
+                    ) {
+                        return try {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            true
+                        } catch (e: Exception) {
+                            Toast.makeText(this@MainActivity, "Aplikasi tidak ditemukan", Toast.LENGTH_SHORT).show()
+                            true
+                        }
+                    }
+                    return false
                 }
             }
-        }
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
+            wv.webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                    super.onProgressChanged(view, newProgress)
+                    pb.progress = newProgress
+                    pb.visibility = if (newProgress < 100) View.VISIBLE else View.GONE
+                }
+
+                override fun onShowFileChooser(
+                    webView: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>?,
+                    fileChooserParams: FileChooserParams?
+                ): Boolean {
+                    fileUploadCallback?.onReceiveValue(null)
+                    fileUploadCallback = filePathCallback
+
+                    val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }
+                    return try {
+                        fileChooserLauncher.launch(intent)
+                        true
+                    } catch (e: Exception) {
+                        fileUploadCallback = null
+                        false
+                    }
                 }
             }
-        })
 
-        webView.loadUrl(webAppUrl)
+            onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (wv.canGoBack()) {
+                        wv.goBack()
+                    } else {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
+                }
+            })
+
+            wv.loadUrl(webAppUrl)
+
+        } catch (e: Exception) {
+            val tv = TextView(this).apply {
+                text = "Gagal memuat aplikasi:\n${e.message}"
+                setTextColor(Color.RED)
+                setBackgroundColor(Color.WHITE)
+                setPadding(32, 64, 32, 32)
+            }
+            setContentView(tv)
+        }
     }
 
     class WebAppInterface(private val context: Context, private val webView: WebView) {
         @JavascriptInterface
         fun printPage() {
             webView.post {
-                val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
-                val jobName = "Laporan_Buku_Besar_Nurul_Huda"
-                val printAdapter = webView.createPrintDocumentAdapter(jobName)
+                try {
+                    val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
+                    val jobName = "Laporan_Buku_Besar_Nurul_Huda"
+                    val printAdapter = webView.createPrintDocumentAdapter(jobName)
 
-                val printAttributes = PrintAttributes.Builder()
-                    .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                    .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
-                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                    .build()
+                    val printAttributes = PrintAttributes.Builder()
+                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                        .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
+                        .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                        .build()
 
-                printManager.print(jobName, printAdapter, printAttributes)
+                    printManager.print(jobName, printAdapter, printAttributes)
+                } catch (e: Exception) {
+                    Toast.makeText(context, "Gagal mencetak: ${e.message}", Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
