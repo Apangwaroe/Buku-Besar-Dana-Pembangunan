@@ -1,9 +1,14 @@
- package com.bukubesarnurulhuda.app
+package com.bukubesarnurulhuda.app
 
 import android.annotation.SuppressLint
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -11,6 +16,11 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import java.util.Locale
 
@@ -24,17 +34,30 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Buat WebView langsung memenuhi seluruh layar
-        webView = WebView(this)
-        setContentView(webView)
+        // Wadah utama layar penuh
+        val container = FrameLayout(this)
+        container.setBackgroundColor(Color.parseColor("#022C22"))
 
-        // Aktifkan Fullscreen (sembunyikan bar sinyal, jam, baterai & navigasi)
+        webView = WebView(this)
+
+        // 1. HILANGKAN / TUTUPI BANNER GOOGLE APPS SCRIPT
+        // Menggeser WebView ke atas sebesar 38dp untuk menyembunyikan bar peringatan Google
+        val bannerHeightPx = dpToPx(38)
+        val params = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        )
+        params.topMargin = -bannerHeightPx
+        container.addView(webView, params)
+
+        setContentView(container)
+
+        // Mode layar penuh (tanpa bar sinyal, jam, baterai)
         hideSystemUI()
 
-        // Inisialisasi mesin suara Android (Text-to-Speech)
+        // Mesin suara Android (Text-to-Speech Bahasa Indonesia)
         tts = TextToSpeech(this, this)
 
-        // Pengaturan WebView
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -45,14 +68,119 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             useWideViewPort = true
         }
 
-        webView.webViewClient = WebViewClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                // Tambahan pembersih jika banner muncul sebagai elemen di dalam halaman
+                val hideJs = """
+                    (function() {
+                        var style = document.createElement('style');
+                        style.innerHTML = '
+                            .docs-butterbar-container, #warning-bar, [id*="warning"],
+                            a[href*="report_abuse"], a[href*="support.google.com"] {
+                                display: none !important;
+                            }
+                        ';
+                        document.head.appendChild(style);
+                    })();
+                """.trimIndent()
+                view?.evaluateJavascript(hideJs, null)
+            }
+        }
+
         webView.webChromeClient = WebChromeClient()
 
-        // Jembatan suara agar JavaScript di HTML bisa memanggil suara Android
+        // Jembatan suara untuk fungsi playVoice() di HTML
         webView.addJavascriptInterface(WebAppInterface(), "AndroidVoice")
 
-        // GANTI dengan URL Web App Google Apps Script atau GitHub Pages Anda
+        // GANTI dengan URL Web App Google Apps Script Anda
         webView.loadUrl("https://script.google.com/macros/s/AKfycby7BxWA2zxiddvMMvJMAONPheyTVBl8DMqmCEdEKog6NAiycB-YeXK7L5-lGetjwUkUhQ/exec")
+    }
+
+    // 2. FITUR KONFIRMASI KELUAR APLIKASI (SESUAI GAMBAR)
+    private fun showExitDialog() {
+        val dialog = AlertDialog.Builder(this).create()
+
+        // Layout utama dialog
+        val rootLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+        }
+
+        // Header Hijau Tua (#065F46)
+        val headerTitle = TextView(this).apply {
+            text = "Keluar Aplikasi"
+            setTextColor(Color.WHITE)
+            textSize = 20f
+            setTypeface(null, Typeface.BOLD)
+            setBackgroundColor(Color.parseColor("#065F46"))
+            setPadding(dpToPx(24), dpToPx(20), dpToPx(24), dpToPx(20))
+        }
+        rootLayout.addView(headerTitle)
+
+        // Pesan Konfirmasi
+        val messageText = TextView(this).apply {
+            text = "Apakah Anda yakin ingin keluar dari aplikasi Buku Besar Masjid Jami' Nurul Huda?"
+            setTextColor(Color.parseColor("#1E293B"))
+            textSize = 16f
+            setLineSpacing(dpToPx(4).toFloat(), 1f)
+            setPadding(dpToPx(24), dpToPx(28), dpToPx(24), dpToPx(24))
+        }
+        rootLayout.addView(messageText)
+
+        // Baris Tombol (BATAL & YA, KELUAR)
+        val buttonRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            setPadding(dpToPx(16), dpToPx(0), dpToPx(16), dpToPx(16))
+        }
+
+        val btnBatal = Button(this).apply {
+            text = "BATAL"
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            isAllCaps = true
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#065F46"))
+                cornerRadius = dpToPx(6).toFloat()
+            }
+            setPadding(dpToPx(20), dpToPx(10), dpToPx(20), dpToPx(10))
+            setOnClickListener { dialog.dismiss() }
+        }
+        val batalParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            marginEnd = dpToPx(8)
+        }
+
+        val btnKeluar = Button(this).apply {
+            text = "YA, KELUAR"
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            isAllCaps = true
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#DC2626"))
+                cornerRadius = dpToPx(6).toFloat()
+            }
+            setPadding(dpToPx(20), dpToPx(10), dpToPx(20), dpToPx(10))
+            setOnClickListener {
+                dialog.dismiss()
+                finishAffinity()
+            }
+        }
+        val keluarParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+
+        buttonRow.addView(btnBatal, batalParams)
+        buttonRow.addView(btnKeluar, keluarParams)
+        rootLayout.addView(buttonRow)
+
+        dialog.setView(rootLayout)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.show()
     }
 
     override fun onInit(status: Int) {
@@ -71,6 +199,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 }
             }
         }
+    }
+
+    private fun dpToPx(dp: Int): Int {
+        return TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            dp.toFloat(),
+            resources.displayMetrics
+        ).toInt()
     }
 
     private fun hideSystemUI() {
@@ -105,7 +241,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (webView.canGoBack()) {
             webView.goBack()
         } else {
-            super.onBackPressed()
+            showExitDialog()
         }
     }
 
