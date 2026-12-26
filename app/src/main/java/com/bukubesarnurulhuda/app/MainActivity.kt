@@ -1,4 +1,4 @@
-package com.bukubesarnurulhuda.app
+ package com.bukubesarnurulhuda.app
 
 import android.annotation.SuppressLint
 import android.graphics.Color
@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -34,15 +35,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // 1. HILANGKAN BAR HITAM DI AREA KAMERA / PONI HP (NOTCH)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+
         // Wadah utama layar penuh
         val container = FrameLayout(this)
         container.setBackgroundColor(Color.parseColor("#022C22"))
 
         webView = WebView(this)
 
-        // 1. HILANGKAN / TUTUPI BANNER GOOGLE APPS SCRIPT
-        // Menggeser WebView ke atas sebesar 38dp untuk menyembunyikan bar peringatan Google
-        val bannerHeightPx = dpToPx(38)
+        // 2. TUTUPI BANNER GOOGLE APPS SCRIPT (2 BARIS = ~64dp)
+        // Jika masih kelihatan sedikit, naikkan angka 64 menjadi 70 atau 74.
+        // Jika tulisan Bismillah terpotong, turunkan angka 64 menjadi 56 atau 58.
+        val bannerHeightPx = dpToPx(64)
         val params = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
@@ -52,7 +60,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         setContentView(container)
 
-        // Mode layar penuh (tanpa bar sinyal, jam, baterai)
+        // Mode layar penuh (sembunyikan bar sinyal, jam, baterai)
         hideSystemUI()
 
         // Mesin suara Android (Text-to-Speech Bahasa Indonesia)
@@ -71,7 +79,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                // Tambahan pembersih jika banner muncul sebagai elemen di dalam halaman
                 val hideJs = """
                     (function() {
                         var style = document.createElement('style');
@@ -97,17 +104,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         webView.loadUrl("https://script.google.com/macros/s/AKfycby7BxWA2zxiddvMMvJMAONPheyTVBl8DMqmCEdEKog6NAiycB-YeXK7L5-lGetjwUkUhQ/exec")
     }
 
-    // 2. FITUR KONFIRMASI KELUAR APLIKASI (SESUAI GAMBAR)
+    // FITUR KONFIRMASI KELUAR APLIKASI
     private fun showExitDialog() {
         val dialog = AlertDialog.Builder(this).create()
 
-        // Layout utama dialog
         val rootLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.WHITE)
         }
 
-        // Header Hijau Tua (#065F46)
         val headerTitle = TextView(this).apply {
             text = "Keluar Aplikasi"
             setTextColor(Color.WHITE)
@@ -118,7 +123,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         rootLayout.addView(headerTitle)
 
-        // Pesan Konfirmasi
         val messageText = TextView(this).apply {
             text = "Apakah Anda yakin ingin keluar dari aplikasi Buku Besar Masjid Jami' Nurul Huda?"
             setTextColor(Color.parseColor("#1E293B"))
@@ -128,7 +132,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         rootLayout.addView(messageText)
 
-        // Baris Tombol (BATAL & YA, KELUAR)
         val buttonRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END
