@@ -50,7 +50,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         // 2. TUTUPI BANNER GOOGLE APPS SCRIPT (2 BARIS = ~64dp)
         // Jika masih kelihatan sedikit, naikkan angka 64 menjadi 70 atau 74.
         // Jika tulisan Bismillah terpotong, turunkan angka 64 menjadi 56 atau 58.
-        val bannerHeightPx = dpToPx(74)
+        val bannerHeightPx = dpToPx(84)
         val params = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
