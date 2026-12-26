@@ -47,7 +47,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         webView = WebView(this)
 
         // 2. Tutupi banner Google Apps Script (2 baris = ~64dp)
-        val bannerHeightPx = dpToPx(64)
+        val bannerHeightPx = dpToPx(98)
         val params = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
