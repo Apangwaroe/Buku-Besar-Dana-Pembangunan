@@ -1,4 +1,4 @@
- package com.bukubesarnurulhuda.app
+ package com.danapembangunan.app
 
 import android.annotation.SuppressLint
 import android.graphics.Color
@@ -35,7 +35,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 1. Hilangkan bar hitam di area kamera / poni HP (notch)
+        supportActionBar?.hide()
+        
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -46,12 +47,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         webView = WebView(this)
 
-        // 2. Tutupi banner Google Apps Script (2 baris = ~64dp)
-        val bannerHeightPx = dpToPx(64)
-        val params = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        )
+        // Lebar dialog memenuhi hampir seluruh layar HP dengan margin rapi
+        val width = (resources.displayMetrics.widthPixels * 0.90).toInt()
+        dialog.window?.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT)
+    }
         params.topMargin = -bannerHeightPx
         container.addView(webView, params)
 
